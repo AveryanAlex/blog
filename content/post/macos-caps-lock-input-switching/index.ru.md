@@ -1,7 +1,7 @@
 ---
 title: "Удобное переключение раскладки на macOS через Caps Lock"
 description: "Как назначить смену раскладки на Caps Lock и использовать
-  его светодиод для русской раскладки"
+  его светодиод как индикатор раскладки"
 date: 2026-12-05T14:12:39+03:00
 tags: [macOS]
 image: caps-lock-cover.jpg
@@ -99,22 +99,24 @@ launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/com.local.caps-to
 Lua по [инструкции](https://www.hammerspoon.org/go/#setup). Добавим этот
 фрагмент в `~/.hammerspoon/init.lua` и выберем **Reload Config** в меню
 Hammerspoon.
-Скрипт включает лампочку, когда в идентификаторе источника ввода есть
-`russian`. Для английской раскладки лампочка гаснет. При запуске скрипт
-сразу выставляет состояние для текущей раскладки.
+На раскладке U.S. лампочка не горит, а на любой другой загорается.
 
 ```lua
 local function updateCapsLED()
-    local source = hs.keycodes.currentSourceID() or ""
-    local russian = source:lower():find("russian", 1, true) ~= nil
+    local source = hs.keycodes.currentSourceID()
+    if not source or source == "" then
+        return
+    end
 
-    local ok = hs.hid.led.set("caps", russian)
+    local ledOn = source ~= "com.apple.keylayout.US"
+
+    local ok = hs.hid.led.set("caps", ledOn)
 
     print(string.format(
         "[caps-led] source=%s layout=%s led=%s ok=%s",
         source,
         hs.keycodes.currentLayout() or "?",
-        russian and "ON" or "OFF",
+        ledOn and "ON" or "OFF",
         tostring(ok)
     ))
 end

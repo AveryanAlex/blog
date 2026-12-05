@@ -1,7 +1,7 @@
 ---
 title: "Switching Keyboard Layouts with Caps Lock on macOS"
-description: "Use Caps Lock to switch keyboard layouts and its LED to show
-  when Russian is active"
+description: "Use Caps Lock to switch keyboard layouts and its LED as a
+  layout indicator"
 date: 2026-12-05T14:12:39+03:00
 tags: [macOS]
 image: caps-lock-cover.jpg
@@ -95,22 +95,25 @@ Now let's tell macOS to use F18 to switch layouts.
 Install and launch [Hammerspoon](https://www.hammerspoon.org/) with Lua support
 by following the [setup instructions](https://www.hammerspoon.org/go/#setup).
 Add this snippet to `~/.hammerspoon/init.lua` and choose **Reload Config** from
-the Hammerspoon menu. The script turns on the LED when the input source ID
-contains `russian`. The light goes off for the English layout. On startup, the
-script sets the LED to match the current layout.
+the Hammerspoon menu. The LED stays off for the U.S. layout and lights up
+for every other input source.
 
 ```lua
 local function updateCapsLED()
-    local source = hs.keycodes.currentSourceID() or ""
-    local russian = source:lower():find("russian", 1, true) ~= nil
+    local source = hs.keycodes.currentSourceID()
+    if not source or source == "" then
+        return
+    end
 
-    local ok = hs.hid.led.set("caps", russian)
+    local ledOn = source ~= "com.apple.keylayout.US"
+
+    local ok = hs.hid.led.set("caps", ledOn)
 
     print(string.format(
         "[caps-led] source=%s layout=%s led=%s ok=%s",
         source,
         hs.keycodes.currentLayout() or "?",
-        russian and "ON" or "OFF",
+        ledOn and "ON" or "OFF",
         tostring(ok)
     ))
 end
