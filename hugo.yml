@@ -8,9 +8,13 @@ hasCJKLanguage: false
 languages:
   ru:
     languageName: Русский
+    languageCode: ru
+    baseURL: https://averyan.ru/
     weight: 1
   en:
     languageName: English
+    languageCode: en
+    baseURL: https://averylex.dev/
     weight: 2
 
 DefaultContentLanguage: ru

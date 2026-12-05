@@ -1,15 +1,20 @@
-name: Deploy Hugo site to Cloudflare Pages
+name: Deploy blog
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write
+
+concurrency:
+  group: blog-production
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     env:
@@ -31,10 +36,67 @@ jobs:
       - name: Build Hugo site
         run: nix develop --command hugo --minify
 
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+      - name: Upload English site
+        uses: actions/upload-artifact@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy public --project-name=averyanalex-blog
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+          name: blog-en
+          path: public/en
+          if-no-files-found: error
+
+      - name: Upload Russian site
+        uses: actions/upload-artifact@v4
+        with:
+          name: blog-ru
+          path: |
+            public/ru/
+            !public/ru/.gitkeep
+          include-hidden-files: true
+          if-no-files-found: error
+
+  deploy-english:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: averylex.dev
+      url: https://averylex.dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download English site
+        uses: actions/download-artifact@v4
+        with:
+          name: blog-en
+          path: public/en
+
+      - name: Deploy English site to Cloudflare Workers
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CF_API_TOKEN }}
+          accountId: ${{ secrets.CF_ACCOUNT_ID }}
+          command: deploy --config wrangler.jsonc
+
+  deploy-russian:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: averyan.ru
+      url: https://averyan.ru
+    steps:
+      - name: Download Russian site
+        uses: actions/download-artifact@v4
+        with:
+          name: blog-ru
+          path: public/ru
+
+      - name: Deploy Russian site to Yandex Object Storage
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.YC_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.YC_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ru-central1
+          YC_SITE_BUCKET: ${{ vars.YC_SITE_BUCKET }}
+        run: |
+          test -n "$YC_SITE_BUCKET"
+          aws s3 sync public/ru/ "s3://$YC_SITE_BUCKET/" \
+            --endpoint-url https://storage.yandexcloud.net \
+            --delete \
+            --only-show-errors
